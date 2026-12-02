@@ -4,15 +4,11 @@ Refer to the PLAYWRIGHT_PROCESS_REQUEST_HEADERS setting for more information.
 """
 
 from collections import UserDict
-from typing import Dict, List
+from typing import Dict
 from urllib.parse import urlparse
 
 from playwright.async_api import Request as PlaywrightRequest
-from scrapy import version_info as scrapy_version_info
 from scrapy.http import Headers
-
-
-_SCRAPY_TO_TUPLE_LIST = scrapy_version_info >= (2, 15, 0)
 
 
 class _CaseInsensitiveDict(UserDict):
@@ -40,20 +36,13 @@ class _CaseInsensitiveDict(UserDict):
 
 
 def _scrapy_headers_to_dict(headers: Headers) -> Dict[str, str]:
-    """Same result as Headers.to_unicode_dict(): repeated headers are merged
-    into a single comma-separated value, headers without values are kept
-    with an empty value."""
-    if not _SCRAPY_TO_TUPLE_LIST:
-        return headers.to_unicode_dict()
-    # to_tuple_list() skips headers without values, so take the names from headers
-    values: Dict[str, List[str]] = {
-        key.decode(headers.encoding, errors="replace"): [] for key in headers
-    }
-    for key, value in headers.to_tuple_list():
-        values[key].append(value)
+    """Same as Headers.to_unicode_dict(), deprecated in Scrapy 2.20: repeated
+    headers are merged into a single comma-separated value."""
     result = _CaseInsensitiveDict()
-    for key, key_values in values.items():
-        result[key] = ",".join(key_values)
+    for key, values in headers.items():
+        result[key.decode(headers.encoding, errors="replace")] = b",".join(values).decode(
+            headers.encoding, errors="replace"
+        )
     return result  # type: ignore[return-value]
 
 

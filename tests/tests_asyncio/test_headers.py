@@ -166,6 +166,13 @@ class TestUseScrapyHeaders(IsolatedAsyncioTestCase):
             ("x-set", "1"),
         ]
 
+    async def test_undecodable_bytes_replaced(self):
+        headers = await self._process(
+            scrapy_headers={"X-Raw": b"\xff"},
+            playwright_headers={},
+        )
+        assert _lower_keys(headers)["x-raw"] == "\ufffd"
+
     async def test_result_lookups_case_insensitive(self):
         headers = await self._process(
             scrapy_headers={"X-Multi": ["a", "b"]},
