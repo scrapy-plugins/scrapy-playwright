@@ -110,11 +110,34 @@ DevTools Protocol <https://chromedevtools.github.io/devtools-protocol/>`__, via
 
     PLAYWRIGHT_CDP_URL = "http://localhost:9222"
 
+For a hosted Chrome service, set ``BROWSER_CDP_URL`` to the full browser-level
+``wss://`` URL, including any path and query string. The
+`Cloudbrowser connection guide <https://cloudbrowser.tv/docs/connections>`__
+shows how to obtain one such URL. Read it from the environment in
+``settings.py``.
+
+.. code-block:: python
+
+    import os
+
+    PLAYWRIGHT_CDP_URL = os.environ["BROWSER_CDP_URL"]
+    LOG_LEVEL = "WARNING"
+
+.. warning::
+
+    The default provider logs the full CDP URL at INFO level. The log level
+    above suppresses those connection messages. Errors may still include the
+    URL, so keep logs private when the endpoint contains a credential.
+
 When this setting is used, all non-persistent contexts are created on the
 connected remote browser, :setting:`PLAYWRIGHT_LAUNCH_OPTIONS` is ignored, and
 :setting:`PLAYWRIGHT_BROWSER_TYPE` must be ``"chromium"``.
 
 It cannot be used at the same time as :setting:`PLAYWRIGHT_CONNECT_URL`.
+
+With the default provider, a non-persistent context named ``default`` starts with
+its own pages and cookies, isolated from the remote browser's existing profile.
+See :ref:`contexts` for naming and configuring contexts.
 
 
 .. setting:: PLAYWRIGHT_CONNECT_KWARGS
