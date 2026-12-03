@@ -335,7 +335,7 @@ It receives the following keyword arguments:
     ) -> dict[str, str]:
         headers = await playwright_request.all_headers()
         if cookie := scrapy_request_data["headers"].get("Cookie"):
-            headers["Cookie"] = cookie.decode()
+            headers["cookie"] = cookie.decode()
         return headers
 
 
