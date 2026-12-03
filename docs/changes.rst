@@ -5,6 +5,14 @@ Release notes
 Deprecated features are supported for at least six months following the
 release that deprecated them. After that, they may be removed at any time.
 
+0.0.49 (unreleased)
+===================
+
+-   Stop using ``Headers.to_unicode_dict()``, deprecated in Scrapy 2.20 (:gh:`405`)
+
+-   :func:`~scrapy_playwright.headers.use_scrapy_headers` returns a regular dict
+    with lowercase header names for navigation requests (:gh:`405`)
+
 0.0.48 (2026-07-10)
 ===================
 

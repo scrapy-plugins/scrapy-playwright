@@ -1,4 +1,3 @@
-import copy
 import json
 import platform
 import warnings
@@ -113,12 +112,6 @@ class TestProcessHeadersWebkit(IsolatedAsyncioTestCase, MixinProcessHeadersTestC
     browser_type = "webkit"
 
 
-def _lower_keys(headers: dict) -> dict:
-    lowered = {key.lower(): value for key, value in headers.items()}
-    assert len(lowered) == len(headers), f"duplicated header names: {headers}"
-    return lowered
-
-
 class TestUseScrapyHeaders(IsolatedAsyncioTestCase):
     """Call use_scrapy_headers directly, without a browser."""
 
@@ -154,105 +147,63 @@ class TestUseScrapyHeaders(IsolatedAsyncioTestCase):
             scrapy_headers={"X-Multi": ["a", "b"]},
             playwright_headers={},
         )
-        assert _lower_keys(headers)["x-multi"] == "a,b"
+        assert headers["x-multi"] == "a,b"
 
     async def test_headers_without_value_kept(self):
         headers = await self._process(
             scrapy_headers={"X-Empty": None, "User-Agent": None, "X-Set": "1"},
             playwright_headers={"user-agent": "pw-ua"},
         )
-        assert list(_lower_keys(headers).items()) == [
-            ("x-empty", ""),
-            ("user-agent", ""),
-            ("x-set", "1"),
-        ]
+        assert list(headers.items()) == [("x-empty", ""), ("user-agent", ""), ("x-set", "1")]
 
     async def test_undecodable_bytes_replaced(self):
         headers = await self._process(
             scrapy_headers={"X-Raw": b"\xff"},
             playwright_headers={},
         )
-        assert _lower_keys(headers)["x-raw"] == "\ufffd"
-
-    async def test_result_lookups_case_insensitive(self):
-        headers = await self._process(
-            scrapy_headers={"X-Multi": ["a", "b"]},
-            playwright_headers={},
-        )
-        assert headers["X-MULTI"] == headers["x-multi"] == "a,b"
-        assert "X-MULTI" in headers
-        assert headers.get("x-multi") == "a,b"
-
-    async def test_result_is_dict(self):
-        headers = await self._process(
-            scrapy_headers={"X-Multi": ["a", "b"]},
-            playwright_headers={},
-        )
-        assert isinstance(headers, dict)
-
-    async def test_result_dict_methods_case_insensitive(self):
-        headers = await self._process(
-            scrapy_headers={"User-Agent": "scrapy-ua", "X-A": "1", "X-B": "2"},
-            playwright_headers={},
-        )
-        assert headers.setdefault("USER-AGENT", "other") == "scrapy-ua"
-        headers.update({"x-a": "3", "X-C": "4"})
-        headers |= {"x-b": "5"}
-        assert headers.pop("X-A") == "3"
-        assert headers.pop("x-missing", None) is None
-        assert _lower_keys(headers) == {"user-agent": "scrapy-ua", "x-b": "5", "x-c": "4"}
-        merged = headers | {"X-C": "6"}
-        assert _lower_keys(merged) == {"user-agent": "scrapy-ua", "x-b": "5", "x-c": "6"}
-        assert merged["x-c"] == "6"
-        assert headers["x-c"] == "4"
-
-    async def test_result_copies_independent(self):
-        headers = await self._process(
-            scrapy_headers={"User-Agent": "scrapy-ua", "X-A": "1"},
-            playwright_headers={},
-        )
-        for copied in (headers.copy(), copy.copy(headers), copy.deepcopy(headers)):
-            assert type(copied) is type(headers)
-            assert copied == headers
-            assert copied["x-a"] == "1"
-            copied["x-new"] = "n"
-            del copied["USER-AGENT"]
-            assert "x-new" not in headers
-            assert headers["user-agent"] == "scrapy-ua"
-            assert "user-agent" not in copied
+        assert headers["x-raw"] == "\ufffd"
 
     async def test_scrapy_headers_take_precedence(self):
         headers = await self._process(
             scrapy_headers={"User-Agent": "scrapy-ua", "Referer": "https://scrapy.example"},
             playwright_headers={"user-agent": "pw-ua", "referer": "https://pw.example"},
         )
-        assert _lower_keys(headers) == {
-            "user-agent": "scrapy-ua",
-            "referer": "https://scrapy.example",
-        }
+        assert headers == {"user-agent": "scrapy-ua", "referer": "https://scrapy.example"}
+
+    async def test_scrapy_headers_take_precedence_any_case(self):
+        headers = await self._process(
+            scrapy_headers={"user-agent": "scrapy-ua", "REFERER": "https://scrapy.example"},
+            playwright_headers={"user-agent": "pw-ua", "referer": "https://pw.example"},
+        )
+        assert headers == {"user-agent": "scrapy-ua", "referer": "https://scrapy.example"}
 
     async def test_playwright_headers_as_fallback(self):
         headers = await self._process(
             scrapy_headers={},
             playwright_headers={"user-agent": "pw-ua", "referer": "https://pw.example"},
         )
-        assert _lower_keys(headers) == {
-            "user-agent": "pw-ua",
-            "referer": "https://pw.example",
-        }
+        assert headers == {"user-agent": "pw-ua", "referer": "https://pw.example"}
 
     async def test_firefox_host_overridden(self):
         headers = await self._process(
-            scrapy_headers={"Host": "scrapy.example"},
+            scrapy_headers={"host": "scrapy.example"},
             playwright_headers={},
             browser_type_name="firefox",
         )
-        assert _lower_keys(headers)["host"] == "example.org"
+        assert headers == {"host": "example.org", "user-agent": None}
 
     async def test_non_navigation_user_agent(self):
         headers = await self._process(
-            scrapy_headers={"User-Agent": "scrapy-ua", "X-Multi": ["a", "b"]},
+            scrapy_headers={"user-agent": "scrapy-ua", "X-Multi": ["a", "b"]},
             playwright_headers={"user-agent": "pw-ua", "accept": "*/*"},
             is_navigation=False,
         )
         assert headers == {"user-agent": "scrapy-ua", "accept": "*/*"}
+
+    async def test_non_navigation_empty_user_agent(self):
+        headers = await self._process(
+            scrapy_headers={"User-Agent": None},
+            playwright_headers={"user-agent": "pw-ua"},
+            is_navigation=False,
+        )
+        assert headers == {"user-agent": "pw-ua"}
