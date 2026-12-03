@@ -10,7 +10,11 @@ from scrapy.exceptions import NotSupported
 from scrapy.settings import Settings
 
 from scrapy_playwright.handler import Config
-from scrapy_playwright.provider import BrowserProvider, PlaywrightBrowserProvider
+from scrapy_playwright.provider import (
+    BrowserProvider,
+    PlaywrightBrowserProvider,
+    _redact_cdp_url,
+)
 
 from tests import (
     allow_windows,
@@ -52,6 +56,19 @@ class CustomBrowserProvider:
 
 
 class TestProviderSetting(TestCase):
+    def test_redact_cdp_url(self):
+        assert (
+            _redact_cdp_url(
+                "wss://user:password@example.com:8443/connect/browser-id?token=secret#fragment"
+            )
+            == "wss://example.com:8443/<redacted>"
+        )
+        assert (
+            _redact_cdp_url("wss://[2001:db8::1]:8443/connect/browser-id?token=secret")
+            == "wss://[2001:db8::1]:8443/<redacted>"
+        )
+        assert _redact_cdp_url("not a URL") == "<invalid CDP URL>"
+
     def test_default_provider_class(self):
         handler = create_handler({})
         assert handler.browser_provider_cls is PlaywrightBrowserProvider

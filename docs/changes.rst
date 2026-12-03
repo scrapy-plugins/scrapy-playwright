@@ -5,6 +5,11 @@ Release notes
 Deprecated features are supported for at least six months following the
 release that deprecated them. After that, they may be removed at any time.
 
+0.0.49 (unreleased)
+===================
+
+-   Redact paths and query strings from CDP endpoint values in connection logs
+
 0.0.48 (2026-07-10)
 ===================
 
