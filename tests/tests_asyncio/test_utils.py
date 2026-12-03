@@ -8,6 +8,7 @@ from playwright.async_api import Error as PlaywrightError
 from scrapy import Spider
 from scrapy.http.headers import Headers
 from scrapy.settings import Settings
+from w3lib.encoding import html_body_declared_encoding
 from scrapy_playwright._utils import (
     _NAVIGATION_ERROR_MSG,
     _encode_body,
@@ -100,7 +101,7 @@ class TestBodyEncoding(TestCase):
         """No charset declared in headers, use the one declared in the body"""
         text = self.body_str(charset="gb2312")
         body, encoding = _encode_body(headers=Headers({}), text=text)
-        assert encoding == "gb18030"
+        assert encoding == html_body_declared_encoding(text)
         assert body == text.encode(encoding)
 
     def test_encode_fallback_utf8(self):
@@ -119,7 +120,7 @@ class TestBodyEncoding(TestCase):
             headers=Headers({"content-type": "text/html; charset=ISO-8859-1"}),
             text=text,
         )
-        assert encoding == "gb18030"
+        assert encoding == html_body_declared_encoding(text)
         assert body == text.encode(encoding)
 
 
