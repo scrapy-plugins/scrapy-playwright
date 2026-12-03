@@ -334,8 +334,8 @@ It receives the following keyword arguments:
         scrapy_request_data: dict,
     ) -> dict[str, str]:
         headers = await playwright_request.all_headers()
-        scrapy_headers = scrapy_request_data["headers"].to_unicode_dict()
-        headers["Cookie"] = scrapy_headers.get("Cookie")
+        if cookie := scrapy_request_data["headers"].get("Cookie"):
+            headers["Cookie"] = cookie.decode()
         return headers
 
 

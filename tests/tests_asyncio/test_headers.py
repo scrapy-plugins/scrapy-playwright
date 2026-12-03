@@ -1,3 +1,4 @@
+import copy
 import json
 import platform
 import warnings
@@ -181,6 +182,44 @@ class TestUseScrapyHeaders(IsolatedAsyncioTestCase):
         assert headers["X-MULTI"] == headers["x-multi"] == "a,b"
         assert "X-MULTI" in headers
         assert headers.get("x-multi") == "a,b"
+
+    async def test_result_is_dict(self):
+        headers = await self._process(
+            scrapy_headers={"X-Multi": ["a", "b"]},
+            playwright_headers={},
+        )
+        assert isinstance(headers, dict)
+
+    async def test_result_dict_methods_case_insensitive(self):
+        headers = await self._process(
+            scrapy_headers={"User-Agent": "scrapy-ua", "X-A": "1", "X-B": "2"},
+            playwright_headers={},
+        )
+        assert headers.setdefault("USER-AGENT", "other") == "scrapy-ua"
+        headers.update({"x-a": "3", "X-C": "4"})
+        headers |= {"x-b": "5"}
+        assert headers.pop("X-A") == "3"
+        assert headers.pop("x-missing", None) is None
+        assert _lower_keys(headers) == {"user-agent": "scrapy-ua", "x-b": "5", "x-c": "4"}
+        merged = headers | {"X-C": "6"}
+        assert _lower_keys(merged) == {"user-agent": "scrapy-ua", "x-b": "5", "x-c": "6"}
+        assert merged["x-c"] == "6"
+        assert headers["x-c"] == "4"
+
+    async def test_result_copies_independent(self):
+        headers = await self._process(
+            scrapy_headers={"User-Agent": "scrapy-ua", "X-A": "1"},
+            playwright_headers={},
+        )
+        for copied in (headers.copy(), copy.copy(headers), copy.deepcopy(headers)):
+            assert type(copied) is type(headers)
+            assert copied == headers
+            assert copied["x-a"] == "1"
+            copied["x-new"] = "n"
+            del copied["USER-AGENT"]
+            assert "x-new" not in headers
+            assert headers["user-agent"] == "scrapy-ua"
+            assert "user-agent" not in copied
 
     async def test_scrapy_headers_take_precedence(self):
         headers = await self._process(

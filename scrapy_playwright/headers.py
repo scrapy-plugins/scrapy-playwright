@@ -3,36 +3,81 @@ This module includes functions to process request headers.
 Refer to the PLAYWRIGHT_PROCESS_REQUEST_HEADERS setting for more information.
 """
 
-from collections import UserDict
-from typing import Dict
+from typing import Any, Dict
 from urllib.parse import urlparse
 
 from playwright.async_api import Request as PlaywrightRequest
 from scrapy.http import Headers
 
 
-class _CaseInsensitiveDict(UserDict):
+_MISSING = object()
+
+
+class _CaseInsensitiveDict(Dict[str, str]):
     """Keys keep their case, lookups ignore it, like the dict returned by
-    Headers.to_unicode_dict()."""
+    Headers.to_unicode_dict(). Keys are matched by comparing them, so there is
+    no extra state to keep in sync, e.g. when copying."""
 
-    def __init__(self) -> None:
-        self._keys: Dict[str, str] = {}
+    __slots__ = ()
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__()
+        self.update(*args, **kwargs)
 
-    def __getitem__(self, key: str) -> str:
-        return self.data[self._keys[key.lower()]]
+    def _stored_key(self, key: Any) -> Any:
+        if isinstance(key, str):
+            lower_key = key.lower()
+            for stored_key in self:
+                if stored_key.lower() == lower_key:
+                    return stored_key
+        return key
+
+    def __getitem__(self, key: Any) -> str:
+        return super().__getitem__(self._stored_key(key))
 
     def __setitem__(self, key: str, value: str) -> None:
         if key in self:
             del self[key]
-        self.data[key] = value
-        self._keys[key.lower()] = key
+        super().__setitem__(key, value)
 
-    def __delitem__(self, key: str) -> None:
-        del self.data[self._keys.pop(key.lower())]
+    def __delitem__(self, key: Any) -> None:
+        super().__delitem__(self._stored_key(key))
 
     def __contains__(self, key: object) -> bool:
-        return isinstance(key, str) and key.lower() in self._keys
+        return super().__contains__(self._stored_key(key))
+
+    def get(self, key: Any, default: Any = None) -> Any:
+        return super().get(self._stored_key(key), default)
+
+    def setdefault(self, key: str, default: Any = None) -> Any:
+        if key not in self:
+            self[key] = default
+        return self[key]
+
+    def pop(self, key: Any, default: Any = _MISSING) -> Any:
+        if default is _MISSING:
+            return super().pop(self._stored_key(key))
+        return super().pop(self._stored_key(key), default)
+
+    def update(self, *args: Any, **kwargs: Any) -> None:
+        for key, value in dict(*args, **kwargs).items():
+            self[key] = value
+
+    def __or__(self, other: Any) -> Any:
+        if not isinstance(other, dict):
+            return NotImplemented
+        result = self.copy()
+        result.update(other)
+        return result
+
+    def __ior__(self, other: Any) -> Any:
+        self.update(other)
+        return self
+
+    def copy(self) -> "_CaseInsensitiveDict":
+        return type(self)(self)
+
+    __copy__ = copy
 
 
 def _scrapy_headers_to_dict(headers: Headers) -> Dict[str, str]:
@@ -43,7 +88,7 @@ def _scrapy_headers_to_dict(headers: Headers) -> Dict[str, str]:
         result[key.decode(headers.encoding, errors="replace")] = b",".join(values).decode(
             headers.encoding, errors="replace"
         )
-    return result  # type: ignore[return-value]
+    return result
 
 
 async def use_scrapy_headers(
