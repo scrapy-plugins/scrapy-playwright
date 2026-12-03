@@ -9,7 +9,7 @@ from playwright.async_api import PlaywrightContextManager
 from scrapy.exceptions import NotConfigured
 from scrapy.extensions import memusage
 
-from scrapy_playwright.memusage import ScrapyPlaywrightMemoryUsageExtension
+from scrapy_playwright.memusage import ScrapyPlaywrightMemoryUsageExtension, _get_transport
 from scrapy_playwright.handler import ScrapyPlaywrightDownloadHandler
 
 
@@ -27,7 +27,7 @@ with warnings.catch_warnings():
 SCHEMA_PID_MAP = {"http": 123, "https": 456}
 
 
-def mock_crawler_with_handlers() -> dict:
+def mock_crawler_with_handlers(client: bool = False) -> MagicMock:
     handlers = {"unused": MagicMock()}
     for schema, pid in SCHEMA_PID_MAP.items():
         process = MagicMock()
@@ -35,7 +35,12 @@ def mock_crawler_with_handlers() -> dict:
         handlers[schema] = MagicMock(spec=ScrapyPlaywrightDownloadHandler)
         handlers[schema].browser_provider = MagicMock()
         provider = handlers[schema].browser_provider
-        provider.playwright_context_manager._connection._transport._proc = process
+        context_manager = provider.playwright_context_manager
+        if client:  # playwright >= 1.65
+            context_manager._client._transport._proc = process
+        else:
+            context_manager._client = None
+            context_manager._connection._transport._proc = process
     crawler = MagicMock()
     crawler.engine.downloader.handlers._handlers = handlers
     return crawler
@@ -72,7 +77,7 @@ class TestMemoryUsageExtension(IsolatedAsyncioTestCase):
         """The main node process should be accessible from the context manager"""
         ctx_manager = PlaywrightContextManager()
         await ctx_manager.start()
-        assert isinstance(ctx_manager._connection._transport._proc, AsyncioProcess)
+        assert isinstance(_get_transport(ctx_manager)._proc, AsyncioProcess)
         await ctx_manager.__aexit__()
 
     @patch("scrapy_playwright.memusage.import_module", side_effect=raise_import_error)
@@ -82,9 +87,10 @@ class TestMemoryUsageExtension(IsolatedAsyncioTestCase):
             ScrapyPlaywrightMemoryUsageExtension(crawler)
 
     async def test_get_process_ids_ok(self):
-        crawler = mock_crawler_with_handlers()
-        extension = ScrapyPlaywrightMemoryUsageExtension(crawler)
-        assert extension._get_main_process_ids() == list(SCHEMA_PID_MAP.values())
+        for client in (False, True):
+            crawler = mock_crawler_with_handlers(client=client)
+            extension = ScrapyPlaywrightMemoryUsageExtension(crawler)
+            assert extension._get_main_process_ids() == list(SCHEMA_PID_MAP.values())
 
     async def test_get_process_ids_error(self):
         crawler = mock_crawler_with_handlers()
