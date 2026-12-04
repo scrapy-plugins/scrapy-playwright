@@ -1,6 +1,6 @@
 from contextlib import suppress
 from importlib import import_module
-from typing import List
+from typing import Any, List
 
 from scrapy.exceptions import NotConfigured
 from scrapy.extensions.memusage import MemoryUsage
@@ -9,6 +9,12 @@ from scrapy_playwright.handler import ScrapyPlaywrightDownloadHandler, logger
 
 
 _MIB_FACTOR = 1024**2
+
+
+def _get_transport(context_manager: Any) -> Any:
+    if client := getattr(context_manager, "_client", None):  # playwright >= 1.65
+        return client._transport
+    return context_manager._connection._transport
 
 
 class ScrapyPlaywrightMemoryUsageExtension(MemoryUsage):
@@ -20,15 +26,18 @@ class ScrapyPlaywrightMemoryUsageExtension(MemoryUsage):
             raise NotConfigured("The psutil module is not available") from exc
 
     def _get_main_process_ids(self) -> List[int]:
+        process_ids = []
         try:
-            return [
-                handler.playwright_context_manager._connection._transport._proc.pid
-                for handler in self.crawler.engine.downloader.handlers._handlers.values()
-                if isinstance(handler, ScrapyPlaywrightDownloadHandler)
-                and handler.playwright_context_manager
-            ]
+            for handler in self.crawler.engine.downloader.handlers._handlers.values():
+                if not isinstance(handler, ScrapyPlaywrightDownloadHandler):
+                    continue
+                provider = getattr(handler, "browser_provider", None)
+                context_manager = getattr(provider, "playwright_context_manager", None)
+                if context_manager is not None:
+                    process_ids.append(_get_transport(context_manager)._proc.pid)
         except Exception:
             return []
+        return process_ids
 
     def _get_descendant_processes(self, process) -> list:
         children = process.children()
