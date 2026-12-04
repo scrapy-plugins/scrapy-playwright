@@ -119,6 +119,17 @@ class TestBrowserRemoteChromium(IsolatedAsyncioTestCase, BaseTestCase):
                     logging.WARNING,
                     "Connecting to remote browser, ignoring PLAYWRIGHT_LAUNCH_OPTIONS",
                 ) in self.caplog.record_tuples
+                assert (
+                    "scrapy-playwright",
+                    logging.INFO,
+                    "Connecting using CDP",
+                ) in self.caplog.record_tuples
+                assert (
+                    "scrapy-playwright",
+                    logging.INFO,
+                    "Connected using CDP",
+                ) in self.caplog.record_tuples
+                assert devtools_url not in self.caplog.text
 
     @allow_windows
     async def test_connect(self):
