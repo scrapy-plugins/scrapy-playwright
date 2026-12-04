@@ -30,6 +30,13 @@ jobs:
       with:
         node-version: 18
 
+    - name: Install Playwright system dependencies
+      uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      with:
+        timeout_minutes: 5
+        max_attempts: 3
+        command: pip install playwright && playwright install-deps
+
     - name: Install tox
       run: pip install tox
 
