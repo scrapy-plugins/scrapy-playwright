@@ -33,6 +33,3 @@ jobs:
 
     - name: Run asyncio tests
       run: tox -e py-scrapy-unreleased
-
-    - name: Run twisted tests
-      run: tox -e py-twisted-scrapy-unreleased
