@@ -110,19 +110,6 @@ DevTools Protocol <https://chromedevtools.github.io/devtools-protocol/>`__, via
 
     PLAYWRIGHT_CDP_URL = "http://localhost:9222"
 
-It also accepts a complete hosted browser-level WebSocket URL, including its
-path and query string. For example, the `Cloudbrowser connection guide
-<https://cloudbrowser.tv/docs/connections>`__ shows how to obtain a scoped
-``wss://`` endpoint. Keep the credential-bearing URL in the environment rather
-than source control; scrapy-playwright redacts the path and query from the
-connection log.
-
-.. code-block:: python
-
-    import os
-
-    PLAYWRIGHT_CDP_URL = os.environ["BROWSER_CDP_URL"]
-
 When this setting is used, all non-persistent contexts are created on the
 connected remote browser, :setting:`PLAYWRIGHT_LAUNCH_OPTIONS` is ignored, and
 :setting:`PLAYWRIGHT_BROWSER_TYPE` must be ``"chromium"``.

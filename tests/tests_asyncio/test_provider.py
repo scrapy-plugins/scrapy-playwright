@@ -1,20 +1,17 @@
 import tempfile
 from typing import Optional
 from unittest import IsolatedAsyncioTestCase, TestCase
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
-from playwright.async_api import Browser, PlaywrightContextManager, async_playwright
+from playwright.async_api import Browser, BrowserType, PlaywrightContextManager, async_playwright
 from scrapy import Request, Spider
 from scrapy.exceptions import NotSupported
 from scrapy.settings import Settings
 
 from scrapy_playwright.handler import Config
-from scrapy_playwright.provider import (
-    BrowserProvider,
-    PlaywrightBrowserProvider,
-    _redact_cdp_url,
-)
+from scrapy_playwright.provider import BrowserProvider, PlaywrightBrowserProvider
 
 from tests import (
     allow_windows,
@@ -56,19 +53,6 @@ class CustomBrowserProvider:
 
 
 class TestProviderSetting(TestCase):
-    def test_redact_cdp_url(self):
-        assert (
-            _redact_cdp_url(
-                "wss://user:password@example.com:8443/connect/browser-id?token=secret#fragment"
-            )
-            == "wss://example.com:8443/<redacted>"
-        )
-        assert (
-            _redact_cdp_url("wss://[2001:db8::1]:8443/connect/browser-id?token=secret")
-            == "wss://[2001:db8::1]:8443/<redacted>"
-        )
-        assert _redact_cdp_url("not a URL") == "<invalid CDP URL>"
-
     def test_default_provider_class(self):
         handler = create_handler({})
         assert handler.browser_provider_cls is PlaywrightBrowserProvider
@@ -88,6 +72,33 @@ class TestProviderSetting(TestCase):
 
 
 class TestPlaywrightBrowserProvider(IsolatedAsyncioTestCase):
+    @allow_windows
+    async def test_cdp_connection_omits_endpoint_from_logs(self):
+        endpoint = "wss://browser.example/connect/browser-id"
+        config = Config.from_settings(
+            Settings(
+                {
+                    "PLAYWRIGHT_CDP_URL": endpoint,
+                    "PLAYWRIGHT_CDP_KWARGS": {"timeout": 5000},
+                }
+            )
+        )
+        provider = PlaywrightBrowserProvider(config)
+        await provider.start()
+        try:
+            with patch.object(BrowserType, "connect_over_cdp", new_callable=AsyncMock) as connect:
+                with self.assertLogs("scrapy-playwright", level="INFO") as logs:
+                    browser = await provider.launch_browser()
+
+                assert browser is connect.return_value
+                connect.assert_awaited_once_with(endpoint, timeout=5000)
+                assert [record.getMessage() for record in logs.records] == [
+                    "Connecting using CDP",
+                    "Connected using CDP",
+                ]
+        finally:
+            await provider.close()
+
     @allow_windows
     async def test_launch_before_start_raises(self):
         provider = PlaywrightBrowserProvider(Config.from_settings(Settings({})))

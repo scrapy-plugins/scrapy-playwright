@@ -1,5 +1,4 @@
 from typing import TYPE_CHECKING, Optional, Protocol, runtime_checkable
-from urllib.parse import urlsplit
 
 from playwright.async_api import (
     Browser,
@@ -16,23 +15,6 @@ if TYPE_CHECKING:
 
 
 __all__ = ["BrowserProvider", "PlaywrightBrowserProvider"]
-
-
-def _redact_cdp_url(url: str) -> str:
-    """Return an endpoint suitable for logs without paths or credentials."""
-    try:
-        parts = urlsplit(url)
-        hostname = parts.hostname
-        port = parts.port
-    except ValueError:
-        return "<invalid CDP URL>"
-
-    if not parts.scheme or not hostname:
-        return "<invalid CDP URL>"
-
-    rendered_host = f"[{hostname}]" if ":" in hostname else hostname
-    rendered_port = f":{port}" if port is not None else ""
-    return f"{parts.scheme}://{rendered_host}{rendered_port}/<redacted>"
 
 
 @runtime_checkable
@@ -90,12 +72,11 @@ class PlaywrightBrowserProvider:
         if self.browser_type is None:
             raise RuntimeError("start() must be awaited before launch_browser()")
         if self.config.cdp_url:
-            log_url = _redact_cdp_url(self.config.cdp_url)
-            logger.info("Connecting using CDP: %s", log_url)
+            logger.info("Connecting using CDP")
             browser = await self.browser_type.connect_over_cdp(
                 self.config.cdp_url, **self.config.cdp_kwargs
             )
-            logger.info("Connected using CDP: %s", log_url)
+            logger.info("Connected using CDP")
         elif self.config.connect_url:
             logger.info("Connecting to remote Playwright")
             browser = await self.browser_type.connect(
