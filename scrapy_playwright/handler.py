@@ -890,7 +890,7 @@ class ScrapyPlaywrightDownloadHandler(HTTP11DownloadHandler):
                 if method.upper() != playwright_request.method.upper():
                     overrides["method"] = method
                 if body:
-                    overrides["post_data"] = body.decode(encoding)
+                    overrides["post_data"] = body
                 # the request that reaches the callback should contain the final headers
                 headers.clear()
                 headers.update(final_headers)
