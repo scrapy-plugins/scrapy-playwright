@@ -72,11 +72,11 @@ class PlaywrightBrowserProvider:
         if self.browser_type is None:
             raise RuntimeError("start() must be awaited before launch_browser()")
         if self.config.cdp_url:
-            logger.info("Connecting using CDP: %s", self.config.cdp_url)
+            logger.info("Connecting using CDP")
             browser = await self.browser_type.connect_over_cdp(
                 self.config.cdp_url, **self.config.cdp_kwargs
             )
-            logger.info("Connected using CDP: %s", self.config.cdp_url)
+            logger.info("Connected using CDP")
         elif self.config.connect_url:
             logger.info("Connecting to remote Playwright")
             browser = await self.browser_type.connect(

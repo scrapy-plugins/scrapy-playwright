@@ -13,6 +13,8 @@ release that deprecated them. After that, they may be removed at any time.
 -   :func:`~scrapy_playwright.headers.use_scrapy_headers` returns a regular dict
     with lowercase header names for navigation requests (:gh:`405`)
 
+-   Omit CDP endpoint URLs from connection logs (:gh:`408`)
+
 0.0.48 (2026-07-10)
 ===================
 
