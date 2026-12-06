@@ -100,7 +100,7 @@ class Download:
     headers: dict = dataclass_field(default_factory=dict)
 
     def __bool__(self) -> bool:
-        return bool(self.body) or bool(self.exception)
+        return bool(self.url) or bool(self.exception)
 
 
 @dataclass
