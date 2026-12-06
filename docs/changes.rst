@@ -15,7 +15,7 @@ release that deprecated them. After that, they may be removed at any time.
 
 -   Omit CDP endpoint URLs from connection logs (:gh:`408`)
 
--   Fix downloads of empty files being returned as an ``about:blank`` response
+-   Fix downloads of empty files being returned as an ``about:blank`` response (:gh:`410`)
 
 0.0.48 (2026-07-10)
 ===================
