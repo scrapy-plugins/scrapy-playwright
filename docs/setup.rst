@@ -64,6 +64,47 @@ handler.
 The :setting:`TWISTED_REACTOR <scrapy:TWISTED_REACTOR>` value above is the
 default for projects created with Scrapy 2.7+.
 
+.. _named-handler:
+
+Combining with other download handlers
+--------------------------------------
+
+Since Scrapy 2.20, a download handler can be registered under a name instead
+of a URL scheme, through the :setting:`DOWNLOAD_HANDLERS_BY_NAME
+<scrapy:DOWNLOAD_HANDLERS_BY_NAME>` setting. This lets you keep a different
+handler for the ``http`` and ``https`` schemes, for example the one from
+`scrapy-zyte-api <https://github.com/scrapy-plugins/scrapy-zyte-api>`_, and
+send only some requests through Playwright:
+
+.. code-block:: python
+
+    # settings.py
+    DOWNLOAD_HANDLERS = {
+        "http": "scrapy_zyte_api.ScrapyZyteAPIDownloadHandler",
+        "https": "scrapy_zyte_api.ScrapyZyteAPIDownloadHandler",
+    }
+    DOWNLOAD_HANDLERS_BY_NAME = {
+        "playwright": "scrapy_playwright.handler.ScrapyPlaywrightDownloadHandler",
+    }
+    TWISTED_REACTOR = "twisted.internet.asyncioreactor.AsyncioSelectorReactor"
+
+Requests then pick the handler through the :reqmeta:`download_handler
+<scrapy:download_handler>` metadata key. Set ``playwright`` as well:
+
+.. code-block:: python
+
+    scrapy.Request(
+        url,
+        meta={
+            "download_handler": "playwright",
+            "playwright": True,
+        },
+    )
+
+Without ``"playwright": True``, the request still reaches
+``ScrapyPlaywrightDownloadHandler``, but it is downloaded by the regular Scrapy
+handler it inherits from, without a browser and without any warning.
+
 
 Windows support
 ===============
