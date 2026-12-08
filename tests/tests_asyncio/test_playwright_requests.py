@@ -209,6 +209,40 @@ class MixinTestCase(BaseTestCase):
                 await req_handler(route, playwright_request)
 
     @allow_windows
+    async def test_route_continue_post_data_bytes(self):
+        """The request body is passed to Playwright as bytes, unchanged."""
+        bodies = [
+            ("latin-1", b"caf\xe9"),
+            ("utf-8", b"\x89PNG\r\n\x1a\n\x00\xff"),
+        ]
+        async with make_handler({"PLAYWRIGHT_BROWSER_TYPE": self.browser_type}) as handler:
+            for encoding, body in bodies:
+                scrapy_request = Request(
+                    url="https://example.org", method="POST", body=body, encoding=encoding
+                )
+                req_handler = handler._make_request_handler(
+                    context_name=DEFAULT_CONTEXT_NAME,
+                    method=scrapy_request.method,
+                    url=scrapy_request.url,
+                    headers=scrapy_request.headers,
+                    body=scrapy_request.body,
+                    encoding=scrapy_request.encoding,
+                    spider=Spider("foo"),
+                    initial_request_done=asyncio.Event(),
+                )
+                route = AsyncMock()
+                playwright_request = AsyncMock()
+                playwright_request.url = scrapy_request.url
+                playwright_request.method = "GET"
+                playwright_request.is_navigation_request = MagicMock(return_value=True)
+                playwright_request.all_headers.return_value = {}
+
+                await req_handler(route, playwright_request)
+
+                route.continue_.assert_awaited_once()
+                assert route.continue_.call_args.kwargs["post_data"] == body
+
+    @allow_windows
     async def test_event_handler_dialog(self):
         spider = DialogSpider()
         async with make_handler({"PLAYWRIGHT_BROWSER_TYPE": self.browser_type}) as handler:
