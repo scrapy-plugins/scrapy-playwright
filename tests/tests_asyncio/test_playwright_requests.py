@@ -430,6 +430,23 @@ class MixinTestCase(BaseTestCase):
             assert handler.stats.get_value("playwright/download_count") == 1
 
     @allow_windows
+    async def test_download_empty_file(self):
+        settings_dict = {
+            "PLAYWRIGHT_BROWSER_TYPE": self.browser_type,
+        }
+        async with make_handler(settings_dict) as handler:
+            request = Request(
+                url=self.server.urljoin("/empty.txt"),
+                meta={"playwright": True},
+            )
+            response = await handler._download_request(request, Spider("foo"))
+            assert response.url == request.url
+            assert response.body == b""
+            assert response.meta["playwright_suggested_filename"] == "empty.txt"
+            assert response.headers.get("Content-Type") == b"text/plain"
+            assert handler.stats.get_value("playwright/download_count") == 1
+
+    @allow_windows
     async def test_download_file_delay_ok(self):
         settings_dict = {
             "PLAYWRIGHT_BROWSER_TYPE": self.browser_type,

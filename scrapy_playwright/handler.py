@@ -100,7 +100,7 @@ class Download:
     headers: dict = dataclass_field(default_factory=dict)
 
     def __bool__(self) -> bool:
-        return bool(self.body) or bool(self.exception)
+        return bool(self.url) or bool(self.exception)
 
 
 @dataclass
@@ -617,7 +617,7 @@ class ScrapyPlaywrightDownloadHandler(HTTP11DownloadHandler):
                         tmp_path = Path(tmpdir) / "download"
                         await dwnld.save_as(tmp_path)
                         download.body = tmp_path.read_bytes()
-                download.url = dwnld.url
+                download.url = dwnld.url  # set after the body, Download.__bool__ relies on it
                 download.suggested_filename = dwnld.suggested_filename
             except Exception as ex:
                 download.exception = ex
