@@ -54,7 +54,7 @@ class _ThreadedLoopAdapter:
 
     @classmethod
     async def _process_queue(cls) -> None:
-        while any(not ev.is_set() for ev in cls._stop_events.values()):
+        while True:
             queue_item = await cls._coro_queue.get()
             if isinstance(queue_item.promise, asyncio.Future):
                 asyncio.create_task(cls._handle_coro_future(queue_item))
@@ -88,12 +88,13 @@ class _ThreadedLoopAdapter:
             if platform.system() == "Windows":
                 policy = asyncio.WindowsProactorEventLoopPolicy()  # type: ignore[attr-defined]
             cls._loop = policy.new_event_loop()
+            # the consumer is suspended while the loop is stopped, and resumed when restarted
+            asyncio.run_coroutine_threadsafe(cls._process_queue(), cls._loop)
 
-        if not getattr(cls, "_thread", None):
+        if not getattr(cls, "_thread", None) or not cls._thread.is_alive():
             cls._thread = Thread(target=cls._loop.run_forever, daemon=True)
             cls._thread.start()
             logger.info("Started loop on separate thread: %s", cls._loop)
-            asyncio.run_coroutine_threadsafe(cls._process_queue(), cls._loop)
 
     @classmethod
     def stop(cls, download_handler_id: int) -> None:
@@ -101,7 +102,9 @@ class _ThreadedLoopAdapter:
         Should be called from the Scrapy thread.
         """
         cls._stop_events[download_handler_id].set()
-        if all(ev.is_set() for ev in cls._stop_events.values()):
+        # skip if already stopped (e.g. a handler closed twice): a second loop.stop()
+        # would stay pending and stop the loop again right after the next restart
+        if cls._thread.is_alive() and all(ev.is_set() for ev in cls._stop_events.values()):
             asyncio.run_coroutine_threadsafe(cls._coro_queue.join(), cls._loop)
             cls._loop.call_soon_threadsafe(cls._loop.stop)
             cls._thread.join()
