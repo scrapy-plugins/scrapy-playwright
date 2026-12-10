@@ -17,6 +17,9 @@ release that deprecated them. After that, they may be removed at any time.
 
 -   Fix downloads of empty files being returned as an ``about:blank`` response (:gh:`410`)
 
+-   Fix crawls getting stuck on Windows after a previous crawl finished in the
+    same process
+
 0.0.48 (2026-07-10)
 ===================
 
