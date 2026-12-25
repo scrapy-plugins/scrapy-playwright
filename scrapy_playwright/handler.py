@@ -53,6 +53,7 @@ from scrapy_playwright._utils import (
     _encode_body,
     _get_float_setting,
     _get_page_content,
+    _get_response_headers,
     _is_safe_close_error,
     _make_request_logger,
     _make_response_logger,
@@ -97,7 +98,7 @@ class Download:
     suggested_filename: str = ""
     exception: Optional[Exception] = None
     response_status: int = 200
-    headers: dict = dataclass_field(default_factory=dict)
+    headers: Headers = dataclass_field(default_factory=Headers)
 
     def __bool__(self) -> bool:
         return bool(self.url) or bool(self.exception)
@@ -529,7 +530,7 @@ class ScrapyPlaywrightDownloadHandler(HTTP11DownloadHandler):
         headers = Headers()
         if isinstance(response, PlaywrightResponse):
             await _set_redirect_meta(request=request, response=response)
-            headers = Headers(await response.all_headers())
+            headers = await _get_response_headers(response)
             headers.pop("Content-Encoding", None)
         elif not download:
             logger.warning(
@@ -626,7 +627,7 @@ class ScrapyPlaywrightDownloadHandler(HTTP11DownloadHandler):
 
         async def _handle_response(response: PlaywrightResponse) -> None:
             download.response_status = response.status
-            download.headers = await response.all_headers()
+            download.headers = await _get_response_headers(response)
             download_started.set()
 
         page_goto_kwargs = request.meta.get("playwright_page_goto_kwargs") or {}

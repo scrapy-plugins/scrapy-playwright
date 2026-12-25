@@ -11,6 +11,7 @@ from playwright.async_api import (
     Dialog,
     Error as PlaywrightError,
     Page as PlaywrightPage,
+    Response as PlaywrightResponse,
     TimeoutError as PlaywrightTimeoutError,
 )
 from scrapy import Spider, Request, FormRequest
@@ -19,6 +20,19 @@ from scrapy_playwright.handler import DEFAULT_CONTEXT_NAME, _SCRAPY_ASYNC_API
 from scrapy_playwright.page import PageMethod
 
 from tests import allow_windows, make_handler, assert_correct_response, BaseTestCase
+
+
+# A response with two Set-Cookie headers, as returned by Playwright's
+# Response.headers_array() and Response.all_headers()
+_SET_COOKIE_HEADERS_ARRAY = [
+    {"name": "Content-Type", "value": "text/html; charset=utf-8"},
+    {"name": "Set-Cookie", "value": "sessionid=abc; Path=/; HttpOnly"},
+    {"name": "Set-Cookie", "value": "csrftoken=xyz; Path=/"},
+]
+_SET_COOKIE_ALL_HEADERS = {
+    "content-type": "text/html; charset=utf-8",
+    "set-cookie": "sessionid=abc; Path=/; HttpOnly\ncsrftoken=xyz; Path=/",
+}
 
 
 class DialogSpider(Spider):
@@ -571,7 +585,7 @@ class MixinTestCase(BaseTestCase):
 
         mock_response = MagicMock()
         mock_response.status = 200
-        mock_response.all_headers = AsyncMock(return_value={})
+        mock_response.headers_array = AsyncMock(return_value=[])
 
         playwright_error = PlaywrightError("Download is starting")
 
@@ -596,6 +610,74 @@ class MixinTestCase(BaseTestCase):
                     timeout=1.0,  # bigger than PLAYWRIGHT_DOWNLOAD_TIMEOUT (100ms)
                 )
             assert excinfo.value is playwright_error
+
+    @allow_windows
+    async def test_repeated_response_headers(self):
+        """Each Set-Cookie line of the Playwright response is a separate header value."""
+        mock_response = MagicMock(spec=PlaywrightResponse)
+        mock_response.status = 200
+        mock_response.request.redirected_from = None
+        mock_response.headers_array = AsyncMock(return_value=_SET_COOKIE_HEADERS_ARRAY)
+        mock_response.all_headers = AsyncMock(return_value=_SET_COOKIE_ALL_HEADERS)
+        mock_response.security_details = AsyncMock(return_value=None)
+        mock_response.server_addr = AsyncMock(return_value=None)
+
+        mock_page = MagicMock()
+        mock_page.goto = AsyncMock(return_value=mock_response)
+        mock_page.content = AsyncMock(return_value="<html><body>ok</body></html>")
+        mock_page.close = AsyncMock()
+        mock_page.url = "https://example.com/"
+
+        async with make_handler({"PLAYWRIGHT_BROWSER_TYPE": self.browser_type}) as handler:
+            request = Request("https://example.com/", meta={"playwright": True})
+            response = await handler._download_request_with_page(request, mock_page, Spider("foo"))
+            assert response.headers.getlist("Set-Cookie") == [
+                b"sessionid=abc; Path=/; HttpOnly",
+                b"csrftoken=xyz; Path=/",
+            ]
+            assert response.headers.get("Content-Type") == b"text/html; charset=utf-8"
+
+    @allow_windows
+    async def test_repeated_download_headers(self):
+        """Each Set-Cookie line of a download response is a separate header value."""
+        listeners = {}
+
+        def register_listener(event, callback):
+            listeners[event] = callback
+
+        mock_response = MagicMock()
+        mock_response.status = 200
+        mock_response.headers_array = AsyncMock(return_value=_SET_COOKIE_HEADERS_ARRAY)
+        mock_response.all_headers = AsyncMock(return_value=_SET_COOKIE_ALL_HEADERS)
+
+        mock_download = MagicMock()
+        mock_download.failure = AsyncMock(return_value=None)
+        mock_download.path = AsyncMock(
+            return_value=MagicMock(read_bytes=MagicMock(return_value=b"file content"))
+        )
+        mock_download.url = "https://example.com/file.txt"
+        mock_download.suggested_filename = "file.txt"
+
+        async def mock_goto(*_args, **_kwargs):
+            await listeners["response"](mock_response)
+            asyncio.create_task(listeners["download"](mock_download))
+            raise PlaywrightError("Download is starting")
+
+        mock_page = MagicMock()
+        mock_page.on = MagicMock(side_effect=register_listener)
+        mock_page.goto = mock_goto
+        mock_page.content = AsyncMock(return_value="<html><body></body></html>")
+        mock_page.close = AsyncMock()
+
+        async with make_handler({"PLAYWRIGHT_BROWSER_TYPE": self.browser_type}) as handler:
+            request = Request("https://example.com/file.txt", meta={"playwright": True})
+            response = await handler._download_request_with_page(request, mock_page, Spider("foo"))
+            assert response.url == "https://example.com/file.txt"
+            assert response.body == b"file content"
+            assert response.headers.getlist("Set-Cookie") == [
+                b"sessionid=abc; Path=/; HttpOnly",
+                b"csrftoken=xyz; Path=/",
+            ]
 
     @allow_windows
     async def test_response_attributes_when_playwright_error(self):
