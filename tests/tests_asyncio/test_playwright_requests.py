@@ -13,12 +13,15 @@ from playwright.async_api import (
     Page as PlaywrightPage,
     TimeoutError as PlaywrightTimeoutError,
 )
-from scrapy import Spider, Request, FormRequest
+from scrapy import Spider, Request, FormRequest, version_info as scrapy_version_info
 
 from scrapy_playwright.handler import DEFAULT_CONTEXT_NAME, _SCRAPY_ASYNC_API
 from scrapy_playwright.page import PageMethod
 
 from tests import allow_windows, make_handler, assert_correct_response, BaseTestCase
+
+
+HANDLER_PATH = "scrapy_playwright.handler.ScrapyPlaywrightDownloadHandler"
 
 
 class DialogSpider(Spider):
@@ -100,6 +103,49 @@ class MixinTestCase(BaseTestCase):
             ) as mock_parent_download:
                 await handler.download_request(req)
                 mock_parent_download.assert_called_once_with(req)
+
+    @pytest.mark.skipif(
+        scrapy_version_info < (2, 20, 0), reason="Requires DOWNLOAD_HANDLERS_BY_NAME"
+    )
+    @allow_windows
+    async def test_named_handler_uses_playwright(self):
+        settings_dict = {
+            "PLAYWRIGHT_BROWSER_TYPE": self.browser_type,
+            "DOWNLOAD_HANDLERS_BY_NAME": {"pw": HANDLER_PATH},
+        }
+        async with make_handler(settings_dict) as handler:
+            req = Request(
+                self.static_server.urljoin("/index.html"), meta={"download_handler": "pw"}
+            )
+            with patch.object(
+                handler.__class__.__bases__[0], "download_request", new_callable=AsyncMock
+            ) as mock_parent_download:
+                resp = await handler.download_request(req)
+                mock_parent_download.assert_not_called()
+            assert resp.status == 200
+            assert "playwright" in resp.flags
+
+    @pytest.mark.skipif(
+        scrapy_version_info < (2, 20, 0), reason="Requires DOWNLOAD_HANDLERS_BY_NAME"
+    )
+    @allow_windows
+    async def test_named_handler_without_playwright(self):
+        settings_dict = {
+            "PLAYWRIGHT_BROWSER_TYPE": self.browser_type,
+            "DOWNLOAD_HANDLERS_BY_NAME": {"pw": HANDLER_PATH},
+        }
+        async with make_handler(settings_dict) as handler:
+            for meta in (
+                {"download_handler": "pw", "playwright": False},  # explicit opt-out
+                {"download_handler": "pw", "is_robotstxt_request": True},
+                {"download_handler": "https"},  # routed by URL scheme ID, not by name
+            ):
+                req = Request("https://example.com", meta=meta)
+                with patch.object(
+                    handler.__class__.__bases__[0], "download_request", new_callable=AsyncMock
+                ) as mock_parent_download:
+                    await handler.download_request(req)
+                    mock_parent_download.assert_called_once_with(req)
 
     @allow_windows
     async def test_post_request(self):

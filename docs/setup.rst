@@ -86,24 +86,13 @@ send only some requests through Playwright:
     DOWNLOAD_HANDLERS_BY_NAME = {
         "playwright": "scrapy_playwright.handler.ScrapyPlaywrightDownloadHandler",
     }
-    TWISTED_REACTOR = "twisted.internet.asyncioreactor.AsyncioSelectorReactor"
 
 Requests then pick the handler through the :reqmeta:`download_handler
-<scrapy:download_handler>` metadata key. Set ``playwright`` as well:
+<scrapy:download_handler>` metadata key:
 
 .. code-block:: python
 
-    scrapy.Request(
-        url,
-        meta={
-            "download_handler": "playwright",
-            "playwright": True,
-        },
-    )
-
-Without ``"playwright": True``, the request still reaches
-``ScrapyPlaywrightDownloadHandler``, but it is downloaded by the regular Scrapy
-handler it inherits from, without a browser and without any warning.
+    scrapy.Request(url, meta={"download_handler": "playwright"})
 
 
 Windows support

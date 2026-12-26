@@ -17,6 +17,9 @@ release that deprecated them. After that, they may be removed at any time.
 
 -   Fix downloads of empty files being returned as an ``about:blank`` response (:gh:`410`)
 
+-   Requests sent to the handler by name, through the ``download_handler`` request
+    metadata key (Scrapy 2.20+), use Playwright by default (:gh:`411`)
+
 0.0.48 (2026-07-10)
 ===================
 
