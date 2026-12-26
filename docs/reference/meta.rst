@@ -14,7 +14,8 @@ playwright
 
 Type: :class:`bool`
 
-Default: ``False``
+Default: ``True`` for requests :ref:`sent to the handler by name
+<named-handler>`, except robots.txt requests; ``False`` otherwise
 
 If set to a value that evaluates to ``True``, the request is processed by
 Playwright.

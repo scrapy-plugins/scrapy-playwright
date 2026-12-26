@@ -169,6 +169,8 @@ class ScrapyPlaywrightDownloadHandler(HTTP11DownloadHandler):
             )
         self.stats = crawler.stats
         self.config = Config.from_settings(crawler.settings)
+        # empty on Scrapy < 2.20, which does not support named handlers
+        self._named_handler_ids = set(crawler.settings.getdict("DOWNLOAD_HANDLERS_BY_NAME"))
         self.browser_provider_cls: Type["BrowserProvider"] = load_object(
             crawler.settings.get("PLAYWRIGHT_BROWSER_PROVIDER") or DEFAULT_BROWSER_PROVIDER
         )
@@ -407,10 +409,19 @@ class ScrapyPlaywrightDownloadHandler(HTTP11DownloadHandler):
         if getattr(self, "browser_provider", None):
             await self.browser_provider.close()
 
+    def _use_playwright(self, request: Request) -> bool:
+        """Requests routed to this handler by name use Playwright unless they opt out.
+
+        Scrapy copies ``download_handler`` to robots.txt requests, which do not need a browser.
+        """
+        routed_by_name = request.meta.get("download_handler") in self._named_handler_ids
+        default = routed_by_name and not request.meta.get("is_robotstxt_request")
+        return bool(request.meta.get("playwright", default))
+
     if _SCRAPY_ASYNC_API:
 
         async def download_request(self, request: Request) -> Response:
-            if request.meta.get("playwright"):
+            if self._use_playwright(request):
                 coro = self._download_request(request)
                 return await self._maybe_future_from_coro(coro)
             return await super().download_request(  # pylint: disable=no-value-for-parameter
@@ -422,7 +433,7 @@ class ScrapyPlaywrightDownloadHandler(HTTP11DownloadHandler):
         def download_request(  # type: ignore[misc] # pylint: disable=invalid-overridden-method,arguments-differ # noqa: E501
             self, request: Request, spider: Spider
         ) -> Deferred:
-            if request.meta.get("playwright"):
+            if self._use_playwright(request):
                 return self._deferred_from_coro(self._download_request(request, spider))
             return super().download_request(  # pylint: disable=unexpected-keyword-arg
                 request=request, spider=spider
