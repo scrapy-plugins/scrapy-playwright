@@ -70,6 +70,14 @@ class _RequestHandler(BaseHTTPRequestHandler):
         elif parsed_path.path == "/status/204":
             self.send_response(204)
             self.end_headers()
+        elif parsed_path.path == "/set-cookie":
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Cache-Control", "no-cache, no-store, max-age=0")
+            self.send_header("Set-Cookie", "sessionid=abc; Path=/; HttpOnly")
+            self.send_header("Set-Cookie", "csrftoken=xyz; Path=/")
+            self.end_headers()
         elif parsed_path.path == "/redirect2":
             self.send_response(302)
             self.send_header("Content-Length", "0")

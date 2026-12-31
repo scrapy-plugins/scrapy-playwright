@@ -97,14 +97,15 @@ def _get_float_setting(settings: Settings, key: str) -> Optional[float]:
 
 
 async def _get_response_headers(response: PlaywrightResponse) -> Headers:
-    """Build Scrapy headers from a Playwright response, keeping one value per header line.
+    """Build Scrapy headers from a Playwright response, with one value per Set-Cookie header.
 
-    Response.all_headers() joins repeated headers into a single string (Set-Cookie
-    values with a newline), which Scrapy would then read as one header value.
+    Response.all_headers() joins repeated headers into a single string, using a newline
+    for Set-Cookie. Response.headers_array() is not an alternative: on some browsers it
+    splits the other headers on commas.
     """
-    headers = Headers()
-    for header in await response.headers_array():
-        headers.appendlist(header["name"].lower(), header["value"])
+    headers = Headers(await response.all_headers())
+    if "Set-Cookie" in headers:
+        headers["Set-Cookie"] = headers["Set-Cookie"].split(b"\n")
     return headers
 
 

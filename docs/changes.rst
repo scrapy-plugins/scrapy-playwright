@@ -17,8 +17,8 @@ release that deprecated them. After that, they may be removed at any time.
 
 -   Fix downloads of empty files being returned as an ``about:blank`` response (:gh:`410`)
 
--   Keep repeated response headers, such as several ``Set-Cookie`` headers, as
-    separate header values instead of a single newline-joined value (:gh:`413`)
+-   Keep multiple ``Set-Cookie`` response headers as separate header values instead
+    of a single newline-joined value (:gh:`413`)
 
 0.0.48 (2026-07-10)
 ===================
