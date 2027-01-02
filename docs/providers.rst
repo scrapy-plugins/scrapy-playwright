@@ -6,8 +6,9 @@ Pluggable browser providers
 
 Third-party projects such as `patchright
 <https://pypi.org/project/patchright/>`__, `camoufox
-<https://pypi.org/project/camoufox/>`__ and `invisible_playwright
-<https://github.com/feder-cr/invisible_playwright>`__ provide drop-in
+<https://pypi.org/project/camoufox/>`__, `invisible_playwright
+<https://github.com/feder-cr/invisible_playwright>`__ and `clearcote
+<https://pypi.org/project/clearcote/>`__ provide drop-in
 replacements for the browser startup of Playwright, while keeping standard
 ``Browser``, ``BrowserContext`` and ``Page`` objects. Because those objects are
 unchanged, pages, contexts and routing code keep working; only how the browser
@@ -201,3 +202,52 @@ when passed a ``profile_dir``. It is Firefox-based.
     # settings.py
     PLAYWRIGHT_BROWSER_PROVIDER = "myproject.providers.InvisibleBrowserProvider"
     PLAYWRIGHT_BROWSER_TYPE = "firefox"
+
+clearcote
+---------
+
+``clearcote.async_api.launch`` returns a standard
+``playwright.async_api.Browser``, and ``launch_persistent_context`` returns a
+persistent ``BrowserContext`` for a ``user_data_dir``. It is Chromium-based.
+
+.. code-block:: python
+
+    from contextlib import AsyncExitStack
+
+    from scrapy_playwright.handler import Config
+
+
+    class ClearcoteBrowserProvider:
+        def __init__(self, config: Config) -> None:
+            self.config = config
+            self.stack = AsyncExitStack()
+
+        async def start(self) -> None:
+            pass
+
+        async def launch_browser(self):
+            from clearcote.async_api import launch
+
+            # e.g. fingerprint / platform / proxy / timezone via PLAYWRIGHT_LAUNCH_OPTIONS
+            browser = await launch(**self.config.launch_options)
+            self.stack.push_async_callback(browser.close)
+            return browser
+
+        async def launch_persistent_context(self, context_kwargs: dict):
+            from clearcote.async_api import launch_persistent_context
+
+            # context_kwargs carries ``user_data_dir``
+            context = await launch_persistent_context(
+                **{**self.config.launch_options, **context_kwargs}
+            )
+            self.stack.push_async_callback(context.close)
+            return context
+
+        async def close(self) -> None:
+            await self.stack.aclose()
+
+.. code-block:: python
+
+    # settings.py
+    PLAYWRIGHT_BROWSER_PROVIDER = "myproject.providers.ClearcoteBrowserProvider"
+    PLAYWRIGHT_BROWSER_TYPE = "chromium"
